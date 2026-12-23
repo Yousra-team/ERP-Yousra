@@ -120,6 +120,20 @@ enum SpouseEndReason {
   death
 }
 
+enum CompensationReason {
+  HIRE
+  RAISE
+  PROMOTION
+  ADJUSTMENT
+  ALLOWANCE_CHANGE
+  CONTRACT_RENEWAL
+}
+
+enum PayrollStatus {
+  DRAFT
+  FINALIZED
+}
+
 // =============================================================
 // Core: Employees
 // =============================================================
@@ -158,6 +172,8 @@ model Employee {
   skills              EmployeeSkill[]
   positions           EmployeePosition[]
   contracts           Contract[]
+  payslips            Payslip[]
+  compensation        EmployeeCompensation[]
 
   @@map("Employees")
 }
@@ -395,5 +411,72 @@ model Contract {
   position Position   @relation(fields: [positionId], references: [id])
   service  Department @relation(fields: [serviceId], references: [departmentId])
 
+  compensations  EmployeeCompensation[]
+
   @@map("contracts")
+}
+
+model EmployeeCompensation {
+  id                 String    @id @default(uuid())
+  employeeMatricule  String    @map("employee_matricule")
+  effectiveFrom      DateTime  @map("effective_from") @db.Date
+  effectiveTo        DateTime? @map("effective_to") @db.Date
+  baseSalary         Int       @map("base_salary")
+  transportAllowance Int       @default(0) @map("transport_allowance")
+  housingAllowance   Int       @default(0) @map("housing_allowance")
+  otherAllowances    Int       @default(0) @map("other_allowances")
+  reason             CompensationReason
+  contractId         String?   @map("contract_id")
+  notes              String?
+  createdAt          DateTime  @default(now())
+
+  employee           Employee  @relation(fields: [employeeMatricule], references: [employeeMatricule])
+  contract           Contract? @relation(fields: [contractId], references: [contractId])
+
+  @@index([employeeMatricule, effectiveFrom])
+  @@map("employee_compensations")
+}
+
+model PayrollRun {
+  id            String        @id @default(uuid())
+  period        DateTime      @db.Date   // first day of month, e.g. 2026-11-01
+  status        PayrollStatus @default(DRAFT)
+  createdAt     DateTime      @default(now())
+  finalizedAt   DateTime?     @map("finalized_at")
+
+  payslips      Payslip[]
+
+  @@unique([period])
+  @@map("payroll_runs")
+}
+
+model Payslip {
+  id                     String   @id @default(uuid())
+  payrollRunId           String   @map("payroll_run_id")
+  employeeMatricule      String   @map("employee_matricule")
+
+  // Snapshot — frozen at computation time
+  baseSalary             Int      @map("base_salary")
+  transportAllowance     Int      @map("transport_allowance")
+  housingAllowance       Int      @map("housing_allowance")
+  otherAllowances        Int      @map("other_allowances")
+  grossSalary            Int      @map("gross_salary")
+
+  daysMissed             Int      @map("days_missed")
+  dailyRate              Int      @map("daily_rate")
+  daysMissedDeduction    Int      @map("days_missed_deduction")
+
+  pizzalandDebt          Int      @default(0) @map("pizzaland_debt")
+  otherDeductions        Int      @default(0) @map("other_deductions")
+
+  netSalary              Int      @map("net_salary")
+
+  pdfPath                String?  @map("pdf_path")
+  createdAt              DateTime @default(now())
+
+  payrollRun            PayrollRun @relation(fields: [payrollRunId], references: [id])
+  employee              Employee   @relation(fields: [employeeMatricule], references: [employeeMatricule])
+
+  @@unique([payrollRunId, employeeMatricule])
+  @@map("payslips")
 }

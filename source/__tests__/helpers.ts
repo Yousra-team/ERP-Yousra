@@ -15,6 +15,10 @@ export const issueTestToken = async (userId: string, role: string): Promise<stri
 // Deletes every row between tests, children first so foreign keys never block
 export const resetDb = async (): Promise<void> => {
     await prisma.$transaction([
+        // payroll first, it points at employees and contracts
+        prisma.payslip.deleteMany(),
+        prisma.payrollRun.deleteMany(),
+        prisma.employeeCompensation.deleteMany(),
         prisma.employeeChild.deleteMany(),
         prisma.employeeSpouse.deleteMany(),
         prisma.employeeParent.deleteMany(),
@@ -86,6 +90,22 @@ export const seedUser = async (username: string, password: string = "password123
             lastName: "User",
             role: "Employee",
             password: await hashPassword(password)
+        }
+    })
+}
+
+// Active pay rule (effectiveTo null) — 100 000 + 20 000 + 30 000 + 0 = 150 000 gross
+export const seedCompensation = async (employeeMatricule: string, overrides: object = {}) => {
+    return await prisma.employeeCompensation.create({
+        data: {
+            employeeMatricule: employeeMatricule,
+            effectiveFrom: new Date("2026-01-01"),
+            baseSalary: 100000,
+            transportAllowance: 20000,
+            housingAllowance: 30000,
+            otherAllowances: 0,
+            reason: "HIRE",
+            ...overrides
         }
     })
 }
